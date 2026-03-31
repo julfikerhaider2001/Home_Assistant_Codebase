@@ -1,0 +1,162 @@
+esphome:
+  name: main-room
+  friendly_name: Main Room
+
+  on_boot:
+    priority: -200
+    then:
+      - delay: 800ms
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+# --- NETWORK STABILITY & OTA FIXES ---
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # Changed from 0s to 15min to prevent "zombie" state if WiFi hangs
+  reboot_timeout: 15min
+  power_save_mode: LIGHT
+  fast_connect: false
+  
+  # Static IP to solve "Offline" dashboard issues. 
+  # Using .151 to avoid conflict with your Lab Room (.150)
+  manual_ip:
+    static_ip: 192.168.1.151
+    gateway: 192.168.1.1
+    subnet: 255.255.255.0
+
+  ap:
+    ssid: "Main-Room Fallback Hotspot"
+    password: "qzRyylweykEK"
+
+# Direct access if dashboard mDNS fails
+web_server:
+  port: 80
+
+api:
+  encryption:
+    key: "lwnZk5KuXfd/wPJTfL+IsKF8WpQ068PCqvFwdDH7o6Q="
+
+ota:
+  - platform: esphome
+    password: "34a5459cdf839e651229270865110161"
+
+logger:
+  level: INFO # Increased from WARN to help you troubleshoot PIR/Switch states
+
+captive_portal:
+
+# =====================================================
+# BINARY SENSORS (Logic Updates)
+# =====================================================
+binary_sensor:
+  # Light 1: State-Follow Logic
+  - platform: gpio
+    id: wall_switch_light_1
+    name: "Wall Switch Light 1"
+    pin:
+      number: GPIO21
+      mode: INPUT_PULLUP
+      inverted: true
+    on_state:
+      then:
+        - if:
+            condition:
+              binary_sensor.is_on: wall_switch_light_1
+            then:
+              - light.turn_on: room_light_1
+            else:
+              - light.turn_off: room_light_1
+
+  # Light 2: State-Follow Logic
+  - platform: gpio
+    id: wall_switch_light_2
+    name: "Wall Switch Light 2"
+    pin:
+      number: GPIO22
+      mode: INPUT_PULLUP
+      inverted: true
+    on_state:
+      then:
+        - if:
+            condition:
+              binary_sensor.is_on: wall_switch_light_2
+            then:
+              - light.turn_on: room_light_2
+            else:
+              - light.turn_off: room_light_2
+
+  # Light 3: State-Follow Logic
+  - platform: gpio
+    id: wall_switch_light_3
+    name: "Wall Switch Light 3"
+    pin:
+      number: GPIO23
+      mode: INPUT_PULLUP
+      inverted: true
+    on_state:
+      then:
+        - if:
+            condition:
+              binary_sensor.is_on: wall_switch_light_3
+            then:
+              - light.turn_on: room_light_3
+            else:
+              - light.turn_off: room_light_3
+
+  # Door Sensor (Stays as standard sensor)
+  - platform: gpio
+    id: door_status
+    name: "Main Door Status"
+    device_class: door
+    pin:
+      number: GPIO27
+      mode: INPUT_PULLUP
+      inverted: true
+
+# =====================================================
+# RELAY OUTPUTS (ACTIVE-LOW)
+# =====================================================
+output:
+  - platform: gpio
+    id: relay_light_1
+    pin: { number: GPIO16, inverted: true }
+  - platform: gpio
+    id: relay_light_2
+    pin: { number: GPIO17, inverted: true }
+  - platform: gpio
+    id: relay_light_3
+    pin: { number: GPIO18, inverted: true }
+  - platform: gpio
+    id: relay_door_lock
+    pin: { number: GPIO14, inverted: true }
+
+# =====================================================
+# LIGHTS & SWITCHES
+# =====================================================
+light:
+  - platform: binary
+    id: room_light_1
+    name: "Room Light 1"
+    output: relay_light_1
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: binary
+    id: room_light_2
+    name: "Room Light 2"
+    output: relay_light_2
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: binary
+    id: room_light_3
+    name: "Room Light 3"
+    output: relay_light_3
+    restore_mode: RESTORE_DEFAULT_ON
+
+switch:
+  - platform: output
+    id: door_lock
+    name: "Door Lock"
+    output: relay_door_lock
+    restore_mode: ALWAYS_OFF
